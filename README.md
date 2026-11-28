@@ -5,7 +5,7 @@ Recallify is a DSA revision tracker with a React/Vite frontend and an Express/Mo
 ## Prerequisites
 
 - Node.js and npm
-- MongoDB running locally, or a MongoDB connection string
+- MongoDB Atlas or a local replica set (atomic spaced-review writes require transaction support)
 - Clerk publishable key for frontend authentication
 
 ## Setup
@@ -98,3 +98,7 @@ npm start
 ```
 
 In production mode, the backend serves the built frontend from `dist`.
+
+## Spaced review verification
+
+Run `npm run test:fsrs` and `npm run build`. Review grading requires MongoDB transactions. Before production, verify signed-in queue isolation, solved-problem backfill, Again returning after 10 minutes, duplicate review retries, and persisted upcoming dates against a test replica set.

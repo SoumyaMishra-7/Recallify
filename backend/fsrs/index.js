@@ -66,7 +66,9 @@ export function computeNextState(card, grade, options = {}) {
           (Math.exp((1 - retrievability) * weights[10]) - 1));
   }
 
-  if (parsedGrade === 1) stability = Math.min(stability, Math.max(TEN_MINUTES_DAYS, previousStability || TEN_MINUTES_DAYS));
+  if (parsedGrade === 1) stability = Math.min(stability, Math.max(TEN_MINUTES_DAYS, previousStability ? previousStability * 0.5 : initialStability(1, weights)));
+  if (reps > 0 && parsedGrade === 2) stability = Math.max(previousStability * 0.8, stability * 0.7);
+  if (reps > 0 && parsedGrade === 4) stability *= 1.3;
   stability = Math.max(stability, TEN_MINUTES_DAYS);
 
   const intervalDays = parsedGrade === 1 ? TEN_MINUTES_DAYS : nextIntervalDays(stability, requestedRetention);

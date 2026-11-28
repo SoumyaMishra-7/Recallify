@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Brain, Clock3, Flame, Loader2, Target, TriangleAlert } from "lucide-react";
 import MemoryDecayHeatmap from "./review/MemoryDecayHeatmap";
 import RevisionQueueList from "./review/RevisionQueueList";
@@ -33,10 +33,13 @@ export default function SpacedReview() {
   const [sessionOpen, setSessionOpen] = useState(false);
   const [error, setError] = useState("");
   const [heatmap, setHeatmap] = useState([]);
+  const [upcoming, setUpcoming] = useState([]);
   const [metrics, setMetrics] = useState(emptyMetrics);
   const { current, queue, reset, gradeCurrent } = useReviewQueue([]);
 
+  const requestVersion = useRef(0);
   const loadData = useCallback(async (signal) => {
+    const version = ++requestVersion.current;
     setError("");
     try {
       const [queueData, heatmapData, statsData] = await Promise.all([
@@ -44,13 +47,15 @@ export default function SpacedReview() {
         getReviewHeatmap(signal, 90),
         getReviewStats(signal),
       ]);
+      if (signal?.aborted || version !== requestVersion.current) return;
       reset(queueData.queue || []);
+      setUpcoming(queueData.upcoming || []);
       setHeatmap(heatmapData.heatmap || []);
       setMetrics({ ...emptyMetrics, ...(statsData.metrics || {}) });
     } catch (nextError) {
-      if (nextError.name !== "AbortError") setError(nextError.message || "Unable to load spaced review data.");
+      if (version === requestVersion.current && nextError.name !== "AbortError") setError(nextError.message || "Unable to load spaced review data.");
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, [reset]);
 
@@ -63,17 +68,17 @@ export default function SpacedReview() {
   useEffect(() => {
     const handleChanged = () => loadData();
     window.addEventListener("analytics:changed", handleChanged);
-    return () => window.removeEventListener("analytics:changed", handleChanged);
+    const timer = window.setInterval(handleChanged, 60000);
+    return () => { window.clearInterval(timer); window.removeEventListener("analytics:changed", handleChanged); };
   }, [loadData]);
 
   const handleGrade = async (grade, timeSpentMs) => {
     await gradeCurrent(grade, timeSpentMs);
-    const statsData = await getReviewStats();
-    setMetrics({ ...emptyMetrics, ...(statsData.metrics || {}) });
+    await loadData();
   };
 
   return (
-    <div className="min-h-screen bg-[#0d1420] text-white">
+    <div className="min-h-screen bg-[#101015] text-white">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="flex items-center gap-4">
@@ -82,14 +87,14 @@ export default function SpacedReview() {
             </div>
             <div>
               <h1 className="text-3xl font-semibold tracking-normal">Spaced Review</h1>
-              <p className="mt-1 text-sm text-zinc-400">FSRS scheduling for your solved DSA problems</p>
+              <p className="mt-1 text-sm text-zinc-400">Adaptive scheduling for your solved DSA problems</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <StreakBadge best={metrics.bestStreak} streak={metrics.currentStreak} />
             <button
-              className="rounded-xl bg-[#2dd4bf] px-4 py-2 font-medium text-[#071017] hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl bg-[#b5a0e1] px-4 py-2 font-medium text-[#16121f] hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-60"
               disabled={loading || queue.length === 0}
               onClick={() => setSessionOpen(true)}
               type="button"
@@ -114,7 +119,7 @@ export default function SpacedReview() {
         </div>
 
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_360px]">
-          <section className="rounded-2xl border border-white/10 bg-[#111827]/85 p-5">
+          <section className="rounded-2xl border border-white/10 bg-[#191820]/85 p-5">
             <div className="mb-5 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold">Revision Queue</h2>
@@ -129,9 +134,10 @@ export default function SpacedReview() {
             ) : (
               <RevisionQueueList queue={queue} />
             )}
+            {upcoming.length > 0 && <div className="mt-8 border-t border-white/10 pt-5"><h3 className="text-lg font-semibold">Upcoming reviews</h3><div className="mt-3 space-y-2">{upcoming.map(card => <div key={card.cardId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[.035] p-3 text-sm"><span>{card.title}</span><span className="text-zinc-400">{new Date(card.due).toLocaleString()}</span></div>)}</div></div>}
           </section>
 
-          <aside className="rounded-2xl border border-white/10 bg-[#111827]/85 p-5">
+          <aside className="rounded-2xl border border-white/10 bg-[#191820]/85 p-5">
             <MemoryDecayHeatmap cells={heatmap} />
             <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.035] p-4 text-sm leading-6 text-zinc-400">
               Retrievability is computed at read time from stability and the last review date, so the chart does not depend on stale stored memory scores.

@@ -161,7 +161,7 @@ function RingProgress({ value }) {
         />
         <defs>
           <linearGradient id="goalGradient" x1="0" x2="1" y1="0" y2="1">
-            <stop stopColor="#22d3ee" />
+            <stop stopColor="#ad96db" />
             <stop offset="0.52" stopColor="#818cf8" />
             <stop offset="1" stopColor="#34d399" />
           </linearGradient>
@@ -185,7 +185,7 @@ function Confetti({ active }) {
           key={index}
           style={{
             left: `${12 + ((index * 17) % 76)}%`,
-            background: ["#22d3ee", "#a78bfa", "#34d399", "#f59e0b"][index % 4],
+            background: ["#ad96db", "#a78bfa", "#34d399", "#f59e0b"][index % 4],
             animationDelay: `${index * 28}ms`,
           }}
         />
@@ -197,7 +197,7 @@ function Confetti({ active }) {
 function DashboardCard({ children, className = "" }) {
   return (
     <motion.article
-      className={`glass dashboard-card rounded-xl p-4 shadow-[0_24px_80px_-42px_rgba(34,211,238,.55)] ${className}`}
+      className={`glass dashboard-card rounded-xl p-4 shadow-[0_24px_80px_-42px_rgba(173, 150, 219,.55)] ${className}`}
       whileHover={{ y: -3 }}
       transition={{ duration: 0.2 }}
     >
@@ -262,7 +262,7 @@ function ReviewQueue() {
   const [flipped, setFlipped] = useState({});
   const toneClass = {
     overdue: "border-rose-400/35 bg-rose-500/10 shadow-[0_0_28px_-12px_rgba(244,63,94,.9)]",
-    today: "border-violet-300/35 bg-violet-500/10 shadow-[0_0_28px_-12px_rgba(168,85,247,.95)]",
+    today: "border-violet-300/35 bg-violet-500/10 shadow-[0_0_28px_-12px_rgba(173, 150, 219,.95)]",
     upcoming: "border-sky-300/35 bg-sky-500/10 shadow-[0_0_28px_-12px_rgba(56,189,248,.9)]",
   };
 
@@ -542,8 +542,8 @@ function ProgressPanel() {
           <div className="mt-5 h-40">
             <ResponsiveContainer height="100%" width="100%">
               <BarChart data={weeklyBars}>
-                <Tooltip contentStyle={{ background: "#020617", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8 }} />
-                <Bar dataKey="solved" fill="#22d3ee" radius={[6, 6, 0, 0]} />
+                <Tooltip contentStyle={{ background: "#14131a", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8 }} />
+                <Bar dataKey="solved" fill="#ad96db" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -554,7 +554,7 @@ function ProgressPanel() {
               <PolarGrid stroke="rgba(255,255,255,.12)" />
               <PolarAngleAxis dataKey="topic" tick={{ fill: "#94a3b8", fontSize: 11 }} />
               <Radar dataKey="score" fill="#8b5cf6" fillOpacity={0.28} stroke="#a78bfa" strokeWidth={2} />
-              <Tooltip contentStyle={{ background: "#020617", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8 }} />
+              <Tooltip contentStyle={{ background: "#14131a", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8 }} />
             </RadarChart>
           </ResponsiveContainer>
         </div>

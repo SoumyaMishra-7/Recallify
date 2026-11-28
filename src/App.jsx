@@ -207,8 +207,8 @@ function Spinner({ className = "h-4 w-4" }) {
 }
 
 function fieldTone(value, error) {
-  if (error) return "border-rose-400/60 shadow-[0_0_0_1px_rgba(251,113,133,0.2)]";
-  if (value) return "border-emerald-400/50 shadow-[0_0_0_1px_rgba(52,211,153,0.16)]";
+  if (error) return "border-rose-400/60 shadow-sm";
+  if (value) return "border-emerald-400/50 shadow-sm";
   return "border-white/10";
 }
 
@@ -248,10 +248,7 @@ function AuthBrandPanel({ darkMode }) {
   const [active, setActive] = useState(0);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setActive((index) => (index + 1) % authHighlights.length);
-    }, 4200);
-    return () => window.clearInterval(timer);
+    // Static auth panel for reduced visual distraction.
   }, []);
 
   const item = authHighlights[active];
@@ -262,13 +259,13 @@ function AuthBrandPanel({ darkMode }) {
         animate={{
           background: darkMode
             ? [
-                "radial-gradient(circle at 20% 20%, rgba(34,211,238,.35), transparent 28%), radial-gradient(circle at 82% 74%, rgba(168,85,247,.32), transparent 30%), linear-gradient(135deg, #020617, #09090b)",
-                "radial-gradient(circle at 76% 24%, rgba(59,130,246,.34), transparent 30%), radial-gradient(circle at 24% 78%, rgba(16,185,129,.2), transparent 30%), linear-gradient(135deg, #030712, #111827)",
-                "radial-gradient(circle at 34% 72%, rgba(14,165,233,.32), transparent 28%), radial-gradient(circle at 78% 28%, rgba(236,72,153,.22), transparent 30%), linear-gradient(135deg, #020617, #09090b)",
+                "radial-gradient(circle at 20% 20%, rgba(173, 150, 219,.35), transparent 28%), radial-gradient(circle at 82% 74%, rgba(173, 150, 219,.32), transparent 30%), linear-gradient(135deg, #14131a, #131218)",
+                "radial-gradient(circle at 76% 24%, rgba(142, 131, 188,.34), transparent 30%), radial-gradient(circle at 24% 78%, rgba(16,185,129,.2), transparent 30%), linear-gradient(135deg, #14131a, #191820)",
+                "radial-gradient(circle at 34% 72%, rgba(148, 124, 194,.32), transparent 28%), radial-gradient(circle at 78% 28%, rgba(236,72,153,.22), transparent 30%), linear-gradient(135deg, #14131a, #131218)",
               ]
             : [
-                "radial-gradient(circle at 20% 20%, rgba(14,165,233,.35), transparent 28%), radial-gradient(circle at 82% 74%, rgba(99,102,241,.26), transparent 30%), linear-gradient(135deg, #e0f2fe, #f8fafc)",
-                "radial-gradient(circle at 76% 24%, rgba(59,130,246,.25), transparent 30%), radial-gradient(circle at 24% 78%, rgba(20,184,166,.22), transparent 30%), linear-gradient(135deg, #eef2ff, #f8fafc)",
+                "radial-gradient(circle at 20% 20%, rgba(148, 124, 194,.35), transparent 28%), radial-gradient(circle at 82% 74%, rgba(99,102,241,.26), transparent 30%), linear-gradient(135deg, #e0f2fe, #e5e0ed)",
+                "radial-gradient(circle at 76% 24%, rgba(142, 131, 188,.25), transparent 30%), radial-gradient(circle at 24% 78%, rgba(20,184,166,.22), transparent 30%), linear-gradient(135deg, #eef2ff, #e5e0ed)",
               ],
         }}
         className="absolute inset-0"
@@ -280,7 +277,7 @@ function AuthBrandPanel({ darkMode }) {
       <div className="relative z-10 flex min-h-full w-full flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.04] p-8 shadow-2xl backdrop-blur-sm">
         <div className="flex items-center gap-4">
           <motion.div
-            animate={{ boxShadow: ["0 0 28px rgba(34,211,238,.35)", "0 0 52px rgba(168,85,247,.35)", "0 0 28px rgba(34,211,238,.35)"] }}
+            animate={{ boxShadow: ["0 0 28px rgba(173, 150, 219,.35)", "0 0 52px rgba(173, 150, 219,.35)", "0 0 28px rgba(173, 150, 219,.35)"] }}
             className="grid h-16 w-16 place-items-center rounded-2xl border border-cyan-300/30 bg-slate-950/70"
             transition={{ duration: 3.6, repeat: Infinity }}
           >
@@ -405,7 +402,7 @@ function AuthPage({ mode, onNavigate }) {
         <AuthBrandPanel darkMode={darkMode} />
 
         <section className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden px-4 py-8 lg:w-[40%] lg:px-10">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(14,165,233,.18),transparent_28%),radial-gradient(circle_at_80%_88%,rgba(16,185,129,.14),transparent_30%)] dark:bg-[radial-gradient(circle_at_20%_10%,rgba(34,211,238,.16),transparent_28%),radial-gradient(circle_at_80%_88%,rgba(168,85,247,.12),transparent_30%)]" />
+          <div className="absolute inset-0 bg-[#191620] bg-[#191620]" />
 
           <button
             aria-label="Toggle color theme"
@@ -425,7 +422,7 @@ function AuthPage({ mode, onNavigate }) {
               </div>
             </div>
 
-            <div className="rounded-[1.75rem] border border-slate-200/80 bg-white/75 p-4 shadow-[0_24px_80px_-32px_rgba(15,23,42,.45)] backdrop-blur-2xl dark:border-white/10 dark:bg-white/[0.055] dark:shadow-[0_24px_90px_-30px_rgba(34,211,238,.22)] sm:p-6">
+            <div className="rounded-[1.75rem] border border-slate-200/80 bg-white/75 p-4 shadow-[0_24px_80px_-32px_rgba(15,23,42,.45)] backdrop-blur-2xl dark:border-white/10 dark:bg-white/[0.055] dark:shadow-sm sm:p-6">
               <div className="mb-6 grid grid-cols-2 rounded-2xl border border-slate-200 bg-slate-100 p-1 text-sm font-bold dark:border-white/10 dark:bg-black/25">
                 {[
                   ["sign-in", "Login"],
@@ -539,7 +536,7 @@ function AuthPage({ mode, onNavigate }) {
                       {errors.form && <p className="mt-4 rounded-xl border border-rose-400/20 bg-rose-500/10 p-3 text-sm text-rose-500 dark:text-rose-200">{errors.form}</p>}
 
                       <motion.button
-                        className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-cyan-300 via-sky-400 to-emerald-300 px-5 py-4 text-sm font-black text-slate-950 shadow-[0_18px_40px_-18px_rgba(34,211,238,.8)] disabled:cursor-not-allowed disabled:opacity-70"
+                        className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-cyan-300 px-5 py-4 text-sm font-black text-slate-950 shadow-sm disabled:cursor-not-allowed disabled:opacity-70"
                         disabled={disabled}
                         type="submit"
                         whileHover={{ scale: disabled ? 1 : 1.025 }}
@@ -732,9 +729,9 @@ function Charts() {
             <LineChart data={confidenceTrend}>
               <XAxis dataKey="dateKey" hide />
               <YAxis domain={[0, 100]} hide />
-              <Tooltip contentStyle={{ background: "#020617", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8 }} />
-              <Line type="monotone" dataKey="confidence" stroke="#22d3ee" strokeWidth={3} dot={false} />
-              <Line type="monotone" dataKey="retention" stroke="#a855f7" strokeWidth={3} dot={false} />
+              <Tooltip contentStyle={{ background: "#14131a", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8 }} />
+              <Line type="monotone" dataKey="confidence" stroke="#ad96db" strokeWidth={3} dot={false} />
+              <Line type="monotone" dataKey="retention" stroke="#ae99de" strokeWidth={3} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -745,7 +742,7 @@ function Charts() {
           <ResponsiveContainer width="100%" height="100%">
             <RechartsPieChart>
               <Pie data={pieData} innerRadius={58} outerRadius={74} dataKey="value" startAngle={90} endAngle={-270}>
-                <Cell fill="#22d3ee" />
+                <Cell fill="#ad96db" />
                 <Cell fill="rgba(255,255,255,.1)" />
               </Pie>
             </RechartsPieChart>
@@ -778,7 +775,7 @@ function RevisionTable() {
         </div>
         <label className="relative mx-auto w-full max-w-xl xl:mx-0">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-cyan-200" />
-          <input className="w-full rounded-xl border border-cyan-400/30 bg-black/30 py-3 pl-12 pr-4 text-sm text-white outline-none shadow-[0_0_15px_rgba(0,242,255,0.3)] transition placeholder:text-slate-600 focus:border-cyan-300 focus:shadow-[0_0_24px_rgba(0,242,255,0.45)]" onChange={(event) => setSearch(event.target.value)} placeholder="Search problems, tags, platforms..." value={search} />
+          <input className="w-full rounded-xl border border-cyan-400/30 bg-black/30 py-3 pl-12 pr-4 text-sm text-white outline-none shadow-sm transition placeholder:text-slate-600 focus:border-cyan-300 focus:shadow-sm" onChange={(event) => setSearch(event.target.value)} placeholder="Search problems, tags, platforms..." value={search} />
         </label>
       </div>
 
