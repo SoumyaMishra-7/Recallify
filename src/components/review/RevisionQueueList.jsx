@@ -43,8 +43,8 @@ export default function RevisionQueueList({ queue = [] }) {
   if (!queue.length) {
     return (
       <div className="rounded-2xl border border-dashed border-cyan-400/20 bg-cyan-400/5 p-8 text-center">
-        <h3 className="text-xl font-semibold text-white">No revision data yet</h3>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-400">Solve problems or start tracking solved problems to build your FSRS queue.</p>
+        <h3 className="text-xl font-semibold text-white">No reviews due right now</h3>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-400">Your due reviews are complete. Check upcoming dates or add a solved problem.</p>
       </div>
     );
   }

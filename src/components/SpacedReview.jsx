@@ -33,6 +33,7 @@ export default function SpacedReview() {
   const [sessionOpen, setSessionOpen] = useState(false);
   const [error, setError] = useState("");
   const [heatmap, setHeatmap] = useState([]);
+  const [upcoming, setUpcoming] = useState([]);
   const [metrics, setMetrics] = useState(emptyMetrics);
   const { current, queue, reset, gradeCurrent } = useReviewQueue([]);
 
@@ -45,6 +46,7 @@ export default function SpacedReview() {
         getReviewStats(signal),
       ]);
       reset(queueData.queue || []);
+      setUpcoming(queueData.upcoming || []);
       setHeatmap(heatmapData.heatmap || []);
       setMetrics({ ...emptyMetrics, ...(statsData.metrics || {}) });
     } catch (nextError) {
@@ -63,13 +65,13 @@ export default function SpacedReview() {
   useEffect(() => {
     const handleChanged = () => loadData();
     window.addEventListener("analytics:changed", handleChanged);
-    return () => window.removeEventListener("analytics:changed", handleChanged);
+    const timer = window.setInterval(handleChanged, 60000);
+    return () => { window.clearInterval(timer); window.removeEventListener("analytics:changed", handleChanged); };
   }, [loadData]);
 
   const handleGrade = async (grade, timeSpentMs) => {
     await gradeCurrent(grade, timeSpentMs);
-    const statsData = await getReviewStats();
-    setMetrics({ ...emptyMetrics, ...(statsData.metrics || {}) });
+    await loadData();
   };
 
   return (
@@ -129,6 +131,7 @@ export default function SpacedReview() {
             ) : (
               <RevisionQueueList queue={queue} />
             )}
+            {upcoming.length > 0 && <div className="mt-8 border-t border-white/10 pt-5"><h3 className="text-lg font-semibold">Upcoming reviews</h3><div className="mt-3 space-y-2">{upcoming.map(card => <div key={card.cardId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[.035] p-3 text-sm"><span>{card.title}</span><span className="text-zinc-400">{new Date(card.due).toLocaleString()}</span></div>)}</div></div>}
           </section>
 
           <aside className="rounded-2xl border border-white/10 bg-[#191820]/85 p-5">

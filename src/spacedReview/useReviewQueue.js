@@ -1,68 +1,29 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { gradeReviewCard } from "./reviewApi";
 
-const AGAIN_DELAY_MS = 10 * 60 * 1000;
-
-function score(card) {
-  return [new Date(card.localDue || card.due || card.dueAt || 0).getTime(), card.retrievability ?? 0];
+function ordered(cards) {
+  return [...cards].sort((a,b) => Date.parse(a.due) - Date.parse(b.due) || (a.retrievability ?? 0) - (b.retrievability ?? 0));
 }
-
-function compareCards(a, b) {
-  const [dueA, rA] = score(a);
-  const [dueB, rB] = score(b);
-  return dueA === dueB ? rA - rB : dueA - dueB;
-}
-
-function heapify(items) {
-  const heap = [...items].sort(compareCards);
-  return heap;
-}
-
-function makeClientLogId(cardId) {
-  return `${cardId}-${Date.now()}-${crypto.randomUUID?.() || Math.random().toString(36).slice(2)}`;
-}
-
 export function useReviewQueue(initialQueue = []) {
-  const [heap, setHeap] = useState(() => heapify(initialQueue));
-  const pendingLogs = useRef([]);
-
-  const reset = useCallback((cards) => {
-    pendingLogs.current = [];
-    setHeap(heapify(cards || []));
-  }, []);
-
-  const current = heap[0] || null;
-
-  const orderedQueue = useMemo(() => heapify(heap), [heap]);
-
+  const [queue, setQueue] = useState(() => ordered(initialQueue));
+  const pending = useRef(null);
+  const busy = useRef(false);
+  const reset = useCallback(cards => setQueue(ordered(cards || [])), []);
+  const current = queue[0] || null;
   const gradeCurrent = useCallback(async (grade, timeSpentMs = 0) => {
-    if (!current) return null;
-    const clientLogId = makeClientLogId(current.cardId || current.id);
-    const payload = { grade, clientLogId, timeSpentMs };
-    pendingLogs.current.push({ cardId: current.cardId || current.id, ...payload });
-
-    setHeap((items) => {
-      const rest = items.slice(1);
-      if (grade === 1) {
-        rest.push({
-          ...current,
-          localDue: new Date(Date.now() + AGAIN_DELAY_MS).toISOString(),
-          state: "relearning",
-        });
-      }
-      return heapify(rest);
-    });
-
-    const response = await gradeReviewCard(current.cardId || current.id, payload);
-    pendingLogs.current = pendingLogs.current.filter((log) => log.clientLogId !== clientLogId);
-    return response;
+    if (!current || busy.current) return null;
+    const id = current.cardId || current.id;
+    const key = id + ":" + current.reps;
+    if (pending.current?.key !== key) pending.current = null;
+    if (pending.current && pending.current.payload.grade !== grade) throw new Error("Retry the original grade to confirm its saved status.");
+    if (!pending.current) pending.current = { key, payload: { grade, clientLogId: id + "-" + (globalThis.crypto?.randomUUID?.() || Date.now() + "-" + Math.random()), timeSpentMs, expectedReps: current.reps } };
+    busy.current = true;
+    try {
+      const response = await gradeReviewCard(id, pending.current.payload);
+      setQueue(items => items.filter(item => (item.cardId || item.id) !== id));
+      pending.current = null;
+      return response;
+    } finally { busy.current = false; }
   }, [current]);
-
-  return {
-    current,
-    queue: orderedQueue,
-    pendingLogs: pendingLogs.current,
-    reset,
-    gradeCurrent,
-  };
+  return { current, queue, reset, gradeCurrent };
 }

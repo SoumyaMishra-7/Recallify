@@ -1,5 +1,5 @@
 import { ExternalLink, Loader2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const grades = [
   { grade: 1, label: "Again", className: "border-red-400/30 bg-red-400/10 text-red-100" },
@@ -13,14 +13,19 @@ export default function SmartSessionModal({ current, open, onClose, onGrade }) {
   const [grading, setGrading] = useState(false);
   const [startedAt, setStartedAt] = useState(Date.now());
 
+  const [error, setError] = useState("");
+  const [scratchpad, setScratchpad] = useState("");
+  useEffect(() => { setRevealed(false); setStartedAt(Date.now()); setError(""); setScratchpad(""); }, [open, current?.cardId]);
   if (!open) return null;
 
   const handleGrade = async (grade) => {
     setGrading(true);
+    setError("");
     try {
       await onGrade(grade, Date.now() - startedAt);
       setRevealed(false);
       setStartedAt(Date.now());
+    } catch (error) { setError(error.message || "Review could not be saved. Retry the same grade.");
     } finally {
       setGrading(false);
     }
@@ -39,6 +44,7 @@ export default function SmartSessionModal({ current, open, onClose, onGrade }) {
           </button>
         </div>
 
+        {error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}
         {current ? (
           <>
             <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.035] p-4">
@@ -47,7 +53,8 @@ export default function SmartSessionModal({ current, open, onClose, onGrade }) {
               </div>
               {revealed ? (
                 <div className="mt-4 space-y-3 text-sm text-zinc-300">
-                  <p>Recall the approach, edge cases, complexity, and implementation details before grading.</p>
+                  <p className="whitespace-pre-wrap">{current.notes || "No saved notes. Compare against the original problem."}</p>
+                  {current.mistakes?.length > 0 && <p>Past mistakes: {current.mistakes.join("; ")}</p>}
                   {current.sourceUrl ? (
                     <a className="inline-flex items-center gap-2 text-cyan-300 hover:text-cyan-200" href={current.sourceUrl} rel="noreferrer" target="_blank">
                       Open problem <ExternalLink size={14} />
@@ -55,9 +62,9 @@ export default function SmartSessionModal({ current, open, onClose, onGrade }) {
                   ) : null}
                 </div>
               ) : (
-                <button className="mt-5 rounded-xl bg-[#b5a0e1] px-4 py-2 font-medium text-[#16121f]" onClick={() => setRevealed(true)} type="button">
-                  Reveal
-                </button>
+                <div><label className="mt-4 block text-sm text-zinc-400">Recall approach, complexity and edge cases<textarea value={scratchpad} onChange={e => setScratchpad(e.target.value)} rows={4} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm" placeholder="Write from memory before revealing notes..." /></label><button className="mt-5 rounded-xl bg-[#b5a0e1] px-4 py-2 font-medium text-[#16121f]" onClick={() => setRevealed(true)} type="button">
+                  Reveal notes
+                </button></div>
               )}
             </div>
 
@@ -65,7 +72,7 @@ export default function SmartSessionModal({ current, open, onClose, onGrade }) {
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {grades.map((item) => (
                   <button className={`rounded-xl border px-4 py-3 font-medium ${item.className}`} disabled={grading} key={item.grade} onClick={() => handleGrade(item.grade)} type="button">
-                    {grading ? <Loader2 className="mx-auto animate-spin" size={18} /> : item.label}
+                    {grading ? <Loader2 className="mx-auto animate-spin" size={18} /> : <>{item.label}{current.previews?.[item.grade] !== undefined && <span className="block text-xs opacity-80">{current.previews[item.grade] < 1 ? Math.round(current.previews[item.grade]*1440) + " min" : current.previews[item.grade].toFixed(1) + " days"}</span>}</>}
                   </button>
                 ))}
               </div>

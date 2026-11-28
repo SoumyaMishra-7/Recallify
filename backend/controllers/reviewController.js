@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
+import Revision from "../models/Revision.js";
 import DailyActivity from "../models/DailyActivity.js";
 import Problem from "../models/Problem.js";
 import ReviewCard from "../models/ReviewCard.js";
@@ -10,7 +12,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 function parseLimit(value, fallback = 20, max = 100) {
   const parsed = Number(value);
-  return Math.max(1, Math.min(Number.isFinite(parsed) ? parsed : fallback, max));
+  return Math.max(1, Math.min(Number.isFinite(parsed) ? Math.floor(parsed) : fallback, max));
 }
 
 function getUserId(req) {
@@ -19,7 +21,7 @@ function getUserId(req) {
 
 function getUserFilter(req) {
   const userId = getUserId(req);
-  return userId ? { userId } : { userId: null };
+  return { userId: new mongoose.Types.ObjectId(String(userId)) };
 }
 
 function dateKeyInTimezone(date = new Date(), timezone = "UTC") {
@@ -52,6 +54,9 @@ function publicCard(card, now = new Date()) {
     sourceUrl: problem?.problemLink || problem?.sourceUrl || "",
     difficultyLabel: problem?.difficulty || "",
     pattern: problem?.topicTags || problem?.tags || [],
+    notes: problem?.notes || "",
+    mistakes: problem?.mistakes || [],
+    previews: Object.fromEntries([1,2,3,4].map(g => [g, computeNextState(card, g, { now }).intervalDays])),
     stability: card.stability || 0,
     difficulty: card.difficulty || 5,
     reps: card.reps || 0,
@@ -83,10 +88,8 @@ export async function ensureReviewCardForProblem(problem, due = new Date()) {
 }
 
 async function seedCardsFromSolvedProblems(req) {
-  const existingCount = await ReviewCard.countDocuments(getUserFilter(req));
-  if (existingCount > 0) return;
-
-  const problems = await Problem.find({ ...getUserFilter(req), status: { $ne: "Unsolved" } }).lean();
+  const tracked = await ReviewCard.distinct("problemId", getUserFilter(req));
+  const problems = await Problem.find({ ...getUserFilter(req), status: { $in: ["Solved", "Review"] }, _id: { $nin: tracked } }).lean();
   if (!problems.length) return;
 
   await ReviewCard.bulkWrite(
@@ -117,6 +120,7 @@ export async function getReviewQueue(req, res) {
     { $match: { ...getUserFilter(req), due: { $lte: now } } },
     { $lookup: { from: "problems", localField: "problemId", foreignField: "_id", as: "problem" } },
     { $unwind: "$problem" },
+    { $match: { "problem.userId": getUserFilter(req).userId, "problem.status": { $in: ["Solved", "Review"] } } },
     {
       $addFields: {
         elapsedDays: {
@@ -145,94 +149,105 @@ export async function getReviewQueue(req, res) {
   ]);
 
   const queue = (result?.cards || []).map((card) => publicCard(card, now));
-  return res.json({ queue });
+  const upcoming = await ReviewCard.aggregate([
+    { $match: { ...getUserFilter(req), due: { $gt: now } } },
+    { $lookup: { from: "problems", localField: "problemId", foreignField: "_id", as: "problem" } },
+    { $unwind: "$problem" },
+    { $match: { "problem.userId": getUserFilter(req).userId, "problem.status": { $in: ["Solved", "Review"] } } },
+    { $sort: { due: 1 } }, { $limit: limit },
+  ]);
+  return res.json({ queue, upcoming: upcoming.map(card => publicCard(card, now)) });
 }
 
+class ReviewError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+async function recordGrade(req, { cardId, grade, clientLogId, timeSpentMs, expectedReps, allowEarly = false }) {
+  const filter = getUserFilter(req);
+  const timezone = await userTimezone(getUserId(req));
+  return mongoose.connection.transaction(async session => {
+    const card = await ReviewCard.findOne({ _id: cardId, ...filter }).session(session);
+    if (!card) throw new ReviewError(404, "Review card not found.");
+    const problem = await Problem.findOne({ _id: card.problemId, ...filter, status: { $in: ["Solved", "Review"] } }).session(session);
+    if (!problem) throw new ReviewError(404, "Tracked problem not found.");
+    const existing = await ReviewLog.findOne({ ...filter, cardId, clientLogId }).session(session).lean();
+    if (existing) {
+      if (existing.grade !== grade) throw new ReviewError(409, "This review has a different saved grade.");
+      return { card: publicCard({ ...card.toObject(), problemId: problem.toObject() }), log: existing, problem, idempotent: true };
+    }
+    if (expectedReps !== undefined && expectedReps !== card.reps) throw new ReviewError(409, "Card changed. Refresh the queue.");
+    const now = new Date();
+    if (!allowEarly && card.due > now) throw new ReviewError(409, "Card is not due yet.");
+    const next = computeNextState(card.toObject(), grade, { now });
+    const minutes = Math.round(timeSpentMs / 60000);
+    const successful = grade !== 1;
+    const [log] = await ReviewLog.create([{
+      ...filter, cardId: card._id, problemId: problem._id, grade, reviewedAt: now, elapsedDays: next.elapsedDays,
+      stabilityBefore: card.stability, stabilityAfter: next.stability, difficultyBefore: card.difficulty,
+      difficultyAfter: next.difficulty, retrievability: next.retrievability, timeSpentMs, clientLogId
+    }], { session });
+    for (const key of ["stability","difficulty","reps","lapses","state","due","lastReviewedAt"]) card[key] = next[key];
+    await card.save({ session });
+    const [revision] = await Revision.create([{
+      ...filter, problemId: problem._id, problem: problem._id, completedAt: now, successful,
+      timeSpent: minutes, confidenceLevel: grade, difficulty: problem.difficulty, topicTags: problem.topicTags, platform: problem.platform
+    }], { session });
+    problem.lastRevisedAt = now;
+    problem.nextRevisionDate = next.due;
+    problem.nextReviewDate = next.due;
+    problem.status = successful ? "Solved" : "Review";
+    problem.completionStatus = successful ? "Completed" : "Needs Review";
+    problem.solved = successful;
+    if (successful) problem.lastSolvedAt = now;
+    problem.confidenceLevel = grade;
+    problem.confidence = grade;
+    problem.memoryStrength = [0,20,55,80,100][grade];
+    problem.revisionCount = (problem.revisionCount || 0) + 1;
+    problem.attempts = (problem.attempts || 0) + 1;
+    problem.timesSolved = (problem.timesSolved || 0) + Number(successful);
+    problem.failureCount = (problem.failureCount || 0) + Number(!successful);
+    problem.timeSpent = (problem.timeSpent || 0) + minutes;
+    problem.totalTimeSpent = (problem.totalTimeSpent || 0) + minutes;
+    problem.successRate = Math.round(100 * Math.max(0, problem.revisionCount - problem.failureCount) / problem.revisionCount);
+    problem.reviewHistory = [...(problem.reviewHistory || []), { revisionId: revision._id, successful, confidenceLevel: grade, timeSpent: minutes, reviewedAt: now }].slice(-50);
+    await problem.save({ session });
+    const day = dateKeyInTimezone(now, timezone);
+    await DailyActivity.findOneAndUpdate({ ...filter, dateKey: day }, {
+      $setOnInsert: { ...filter, dateKey: day },
+      $inc: { revisionCount: 1, timeSpent: minutes, successfulRevisions: Number(successful), failedRevisions: Number(!successful) }
+    }, { session, upsert: true });
+    return { card: publicCard({ ...card.toObject(), problemId: problem.toObject() }), log, problem, idempotent: false };
+  });
+}
+
+function gradeInput(body = {}) {
+  const grade = Number(body.grade), clientLogId = typeof body.clientLogId === "string" ? body.clientLogId.trim() : "";
+  const timeSpentMs = Number(body.timeSpentMs ?? 0), expectedReps = body.expectedReps === undefined ? undefined : Number(body.expectedReps);
+  if (![1,2,3,4].includes(grade) || !clientLogId || clientLogId.length > 200 || !Number.isFinite(timeSpentMs) || timeSpentMs < 0 || timeSpentMs > DAY_MS || (expectedReps !== undefined && (!Number.isInteger(expectedReps) || expectedReps < 0))) throw new ReviewError(422, "Invalid review payload.");
+  return { grade, clientLogId, timeSpentMs, expectedReps };
+}
+function sendReviewError(error, res) {
+  if (error instanceof ReviewError) return res.status(error.status).json({ message: error.message });
+  if (error.code === 11000) return res.status(409).json({ message: "Concurrent review. Refresh and retry." });
+  throw error;
+}
 export async function gradeReviewCard(req, res) {
-  const userId = getUserId(req);
   const { cardId } = req.params;
-  const grade = Number(req.body.grade);
-  const clientLogId = String(req.body.clientLogId || "").trim();
-  const timeSpentMs = Math.max(0, Number(req.body.timeSpentMs) || 0);
-
   if (!mongoose.Types.ObjectId.isValid(cardId)) return res.status(404).json({ message: "Review card not found." });
-  if (![1, 2, 3, 4].includes(grade)) return res.status(422).json({ message: "Grade must be 1, 2, 3, or 4." });
-  if (!clientLogId) return res.status(422).json({ message: "clientLogId is required." });
-
-  const existingLog = await ReviewLog.findOne({ clientLogId }).lean();
-  if (existingLog) {
-    const card = await ReviewCard.findById(existingLog.cardId).populate("problemId").lean();
-    return res.json({ card: publicCard(card), log: existingLog, idempotent: true });
-  }
-
-  const card = await ReviewCard.findOne({ _id: cardId, ...getUserFilter(req) });
-  if (!card) return res.status(404).json({ message: "Review card not found." });
-
-  const before = card.toObject();
-  const next = computeNextState(before, grade);
-
-  const log = await ReviewLog.create({
-    userId: userId || null,
-    cardId: card._id,
-    problemId: card.problemId,
-    grade,
-    reviewedAt: next.lastReviewedAt,
-    elapsedDays: next.elapsedDays,
-    stabilityBefore: before.stability || 0,
-    stabilityAfter: next.stability,
-    difficultyBefore: before.difficulty || 5,
-    difficultyAfter: next.difficulty,
-    retrievability: next.retrievability,
-    timeSpentMs,
-    clientLogId,
-  });
-
-  card.stability = next.stability;
-  card.difficulty = next.difficulty;
-  card.reps = next.reps;
-  card.lapses = next.lapses;
-  card.state = next.state;
-  card.due = next.due;
-  card.lastReviewedAt = next.lastReviewedAt;
-  await card.save();
-
-  const timezone = await userTimezone(userId);
-  await DailyActivity.findOneAndUpdate(
-    { userId: userId || null, dateKey: dateKeyInTimezone(next.lastReviewedAt, timezone) },
-    {
-      $setOnInsert: { userId: userId || null, dateKey: dateKeyInTimezone(next.lastReviewedAt, timezone) },
-      $inc: {
-        revisionCount: 1,
-        timeSpent: Math.round(timeSpentMs / 60000),
-        successfulRevisions: grade > 1 ? 1 : 0,
-        failedRevisions: grade === 1 ? 1 : 0,
-      },
-    },
-    { upsert: true },
-  );
-
-  await Problem.findByIdAndUpdate(card.problemId, {
-    $set: {
-      lastRevisedAt: next.lastReviewedAt,
-      nextRevisionDate: next.due,
-      nextReviewDate: next.due,
-      status: grade === 1 ? "Review" : "Solved",
-      completionStatus: grade === 1 ? "Needs Review" : "Completed",
-      memoryStrength: Math.round(computeRetrievability(card.toObject(), next.lastReviewedAt) * 100),
-      confidenceLevel: grade,
-      confidence: grade,
-    },
-    $inc: {
-      revisionCount: 1,
-      totalTimeSpent: Math.round(timeSpentMs / 60000),
-      timeSpent: Math.round(timeSpentMs / 60000),
-      failureCount: grade === 1 ? 1 : 0,
-      timesSolved: grade > 1 ? 1 : 0,
-    },
-  });
-
-  const populated = await ReviewCard.findById(card._id).populate("problemId").lean();
-  return res.status(201).json({ card: publicCard(populated), log });
+  try {
+    const result = await recordGrade(req, { cardId, ...gradeInput(req.body) });
+    return res.status(result.idempotent ? 200 : 201).json(result);
+  } catch (error) { return sendReviewError(error, res); }
+}
+export async function reviseTrackedProblem(req, res) {
+  const problem = await Problem.findOne({ _id: req.params.id, ...getUserFilter(req), status: { $in: ["Solved", "Review"] } });
+  if (!problem) return res.status(404).json({ message: "Mark the problem solved first." });
+  const card = await ensureReviewCardForProblem(problem, problem.nextRevisionDate || new Date());
+  try {
+    const result = await recordGrade(req, { cardId: card._id, ...gradeInput({ grade: req.body?.grade ?? 3, clientLogId: req.body?.clientLogId || randomUUID(), timeSpentMs: req.body?.timeSpentMs ?? 0, expectedReps: req.body?.expectedReps ?? card.reps }), allowEarly: true });
+    return res.json(result);
+  } catch (error) { return sendReviewError(error, res); }
 }
 
 export async function getReviewHeatmap(req, res) {
@@ -288,25 +303,31 @@ export async function getReviewStats(req, res) {
   ]);
   const activity = await DailyActivity.find({ userId: userId || null, revisionCount: { $gt: 0 } }).sort({ dateKey: -1 }).lean();
   const todayActivity = activity.find((day) => day.dateKey === todayKey);
+  const [dueCount] = await ReviewCard.aggregate([{ $match: { ...getUserFilter(req), due: { $lte: new Date() } } }, { $lookup: { from: "problems", localField: "problemId", foreignField: "_id", as: "problem" } }, { $unwind: "$problem" }, { $match: { "problem.userId": getUserFilter(req).userId, "problem.status": { $in: ["Solved","Review"] } } }, { $count: "count" }]);
+  const done = todayActivity?.revisionCount || 0;
+  const planned = done + (dueCount?.count || 0);
   const retention = summary?.total ? Math.round((summary.remembered / summary.total) * 100) : 0;
 
   let streak = 0;
   let cursor = new Date(`${todayKey}T00:00:00.000Z`);
   const activeKeys = new Set(activity.map((day) => day.dateKey));
+  if (!activeKeys.has(todayKey)) cursor = new Date(cursor.getTime() - DAY_MS);
   while (activeKeys.has(cursor.toISOString().slice(0, 10))) {
     streak += 1;
     cursor = new Date(cursor.getTime() - DAY_MS);
   }
 
+  let bestStreak = 0, run = 0, previous = null;
+  for (const key of [...activeKeys].sort()) { const day = Date.parse(key); run = previous !== null && day - previous === DAY_MS ? run + 1 : 1; bestStreak = Math.max(bestStreak, run); previous = day; }
   return res.json({
     metrics: {
       retention,
       totalTimeSpent: Math.round((summary?.totalTimeMs || 0) / 60000),
       completedRevisions: todayActivity?.revisionCount || 0,
-      plannedRevisions: (todayActivity?.revisionCount || 0) + (await ReviewCard.countDocuments({ ...getUserFilter(req), due: { $lte: new Date() } })),
-      goalCompletion: todayActivity?.revisionCount ? 100 : 0,
+      plannedRevisions: planned,
+      goalCompletion: planned ? Math.round(100 * done / planned) : 0,
       currentStreak: streak,
-      bestStreak: streak,
+      bestStreak,
       totalRevisions: summary?.total || 0,
       activeDays: activity.length,
     },
@@ -315,9 +336,10 @@ export async function getReviewStats(req, res) {
 }
 
 export async function startTrackingProblem(req, res) {
-  const problem = await Problem.findOne({ _id: req.params.id, ...getUserFilter(req) });
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ message: "Problem not found." });
+  const problem = await Problem.findOne({ _id: req.params.id, ...getUserFilter(req), status: { $in: ["Solved", "Review"] } });
   if (!problem) return res.status(404).json({ message: "Problem not found." });
 
-  const card = await ensureReviewCardForProblem(problem, new Date());
+  const card = await ensureReviewCardForProblem(problem, problem.nextRevisionDate || new Date());
   return res.status(201).json({ card: publicCard({ ...card.toObject(), problemId: problem.toObject() }) });
 }

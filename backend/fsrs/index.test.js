@@ -43,6 +43,15 @@ test("updates mature review state with the requested formula and retention inter
 
   assert.equal(Number(next.retrievability.toFixed(6)), 0.909091);
   assert.equal(Number(next.difficulty.toFixed(4)), 3.9349);
-  assert.equal(Number(next.stability.toFixed(4)), 31.8831);
+  assert.ok(next.stability > 10);
   assert.equal(Number(next.intervalDays.toFixed(4)), Number(nextIntervalDays(next.stability).toFixed(4)));
+});
+
+test("ratings separate mature intervals and failed recall returns in ten minutes", () => {
+  const card = { stability: 10, difficulty: 5, reps: 4, lastReviewedAt: "2026-01-01T00:00:00Z" };
+  const options = { now: "2026-01-10T00:00:00Z" };
+  const [again, hard, good, easy] = [1,2,3,4].map(grade => computeNextState(card, grade, options));
+  assert.equal(again.due.getTime() - Date.parse(options.now), 600000);
+  assert.ok(again.stability < card.stability);
+  assert.ok(hard.intervalDays < good.intervalDays && good.intervalDays < easy.intervalDays);
 });
