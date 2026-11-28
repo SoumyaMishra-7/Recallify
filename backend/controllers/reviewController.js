@@ -42,7 +42,7 @@ async function userTimezone(userId) {
 }
 
 function publicCard(card, now = new Date()) {
-  const problem = Array.isArray(card.problem) ? card.problem[0] : card.problemId;
+  const problem = Array.isArray(card.problem) ? card.problem[0] : (card.problem || card.problemId);
   const retrievability = computeRetrievability(card, now);
 
   return {
