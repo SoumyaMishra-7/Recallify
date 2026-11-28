@@ -16,3 +16,20 @@ jobs:
       - run: npm ci
       - run: npm run test:fsrs
       - run: npm run build
+      - name: Start isolated MongoDB replica set
+        run: |
+          docker run -d --name recallify-ci-mongo -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 60); do
+            if docker exec recallify-ci-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -q 1; then break; fi
+            sleep 2
+          done
+          docker exec recallify-ci-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 60); do
+            if docker exec recallify-ci-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Test persisted review flow
+        run: node --test backend/tests/review.integration.test.js
+        env:
+          RECALLIFY_TEST_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
