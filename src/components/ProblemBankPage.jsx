@@ -406,7 +406,7 @@ function ProblemBankPageContent() {
           whileHover={{ scale: 1.03, y: -2 }}
           whileTap={{ scale: 0.98 }}
         >
-          <span className="absolute inset-x-8 bottom-0 h-px bg-cyan-300 shadow-[0_0_24px_6px_rgba(0,242,255,0.55)]"></span>
+          <span className="absolute inset-x-8 bottom-0 h-px bg-cyan-300 shadow-[0_0_24px_6px_rgba(173, 150, 219,0.55)]"></span>
 
           <span className="relative flex items-center justify-center gap-3">
             {smartLoading ? <Loader2 className="h-5 w-5 animate-spin text-cyan-200" /> : <Play className="h-5 w-5 fill-cyan-200 text-cyan-200" />}

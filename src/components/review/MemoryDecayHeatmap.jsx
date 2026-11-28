@@ -1,5 +1,5 @@
 function colorFor(value = 0) {
-  if (value >= 0.9) return "#2dd4bf";
+  if (value >= 0.9) return "#b5a0e1";
   if (value >= 0.75) return "#14b8a6";
   if (value >= 0.5) return "#0f766e";
   if (value > 0) return "#164e63";

@@ -96,7 +96,7 @@ export default function NexusDSADashboard() {
 
   return (
     <div className="min-h-screen bg-[#0B1120] text-white relative overflow-hidden font-sans">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.08),transparent_45%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(173, 150, 219,0.08),transparent_45%)]" />
 
       <div className="relative z-10 p-4 md:p-8 max-w-7xl mx-auto">
         <motion.div variants={fadeUp} initial="hidden" animate="visible" className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
@@ -186,7 +186,7 @@ export default function NexusDSADashboard() {
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie data={gaugeData} innerRadius={70} outerRadius={90} startAngle={180} endAngle={0} dataKey="value">
-                      <Cell fill="#22D3EE" />
+                      <Cell fill="#ad96db" />
                       <Cell fill="rgba(255,255,255,0.08)" />
                     </Pie>
                   </PieChart>
@@ -229,7 +229,7 @@ export default function NexusDSADashboard() {
                     <PolarGrid stroke="rgba(255,255,255,0.08)" />
                     <PolarAngleAxis dataKey="topic" tick={{ fill: "#94A3B8", fontSize: 12 }} />
 
-                    <Radar dataKey="value" stroke="#22D3EE" fill="#22D3EE" fillOpacity={0.35} />
+                    <Radar dataKey="value" stroke="#ad96db" fill="#ad96db" fillOpacity={0.35} />
                   </RadarChart>
                 </ResponsiveContainer>
               </div>

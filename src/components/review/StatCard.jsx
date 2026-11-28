@@ -1,6 +1,6 @@
 export default function StatCard({ icon: Icon, label, value, detail, accent = "text-cyan-300" }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#111827]/85 p-5 shadow-xl">
+    <div className="rounded-2xl border border-white/10 bg-[#191820]/85 p-5 shadow-xl">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm text-zinc-400">{label}</p>

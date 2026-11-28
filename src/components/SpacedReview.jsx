@@ -73,7 +73,7 @@ export default function SpacedReview() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0d1420] text-white">
+    <div className="min-h-screen bg-[#101015] text-white">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="flex items-center gap-4">
@@ -89,7 +89,7 @@ export default function SpacedReview() {
           <div className="flex flex-wrap items-center gap-3">
             <StreakBadge best={metrics.bestStreak} streak={metrics.currentStreak} />
             <button
-              className="rounded-xl bg-[#2dd4bf] px-4 py-2 font-medium text-[#071017] hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl bg-[#b5a0e1] px-4 py-2 font-medium text-[#16121f] hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-60"
               disabled={loading || queue.length === 0}
               onClick={() => setSessionOpen(true)}
               type="button"
@@ -114,7 +114,7 @@ export default function SpacedReview() {
         </div>
 
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_360px]">
-          <section className="rounded-2xl border border-white/10 bg-[#111827]/85 p-5">
+          <section className="rounded-2xl border border-white/10 bg-[#191820]/85 p-5">
             <div className="mb-5 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold">Revision Queue</h2>
@@ -131,7 +131,7 @@ export default function SpacedReview() {
             )}
           </section>
 
-          <aside className="rounded-2xl border border-white/10 bg-[#111827]/85 p-5">
+          <aside className="rounded-2xl border border-white/10 bg-[#191820]/85 p-5">
             <MemoryDecayHeatmap cells={heatmap} />
             <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.035] p-4 text-sm leading-6 text-zinc-400">
               Retrievability is computed at read time from stability and the last review date, so the chart does not depend on stale stored memory scores.
