@@ -27,6 +27,7 @@ dotenv.config({ path: path.join(rootDir, ".env") });
 dotenv.config({ path: path.join(rootDir, ".env.local"), override: true });
 
 const port = process.env.PORT || 5000;
+if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
 configurePassport();
 
 function sanitizeRequest(req, res, next) {
@@ -51,7 +52,7 @@ function sanitizeRequest(req, res, next) {
 
 app.use(helmet());
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.RATE_LIMIT_MAX) || 250 }));
-app.use(cors({ origin: process.env.CLIENT_ORIGIN || true, credentials: true }));
+app.use(cors({ origin: process.env.CLIENT_ORIGIN || (process.env.NODE_ENV === "production" ? false : true), credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(

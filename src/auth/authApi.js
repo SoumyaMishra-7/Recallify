@@ -1,5 +1,5 @@
 const AUTH_BASE = "/api/auth";
-const OAUTH_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
+const OAUTH_BASE = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:5000" : window.location.origin);
 const ACCESS_TOKEN_KEY = "recallify_access_token";
 const USER_KEY = "recallify_user";
 
