@@ -248,10 +248,7 @@ function AuthBrandPanel({ darkMode }) {
   const [active, setActive] = useState(0);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setActive((index) => (index + 1) % authHighlights.length);
-    }, 4200);
-    return () => window.clearInterval(timer);
+    // Static auth panel for reduced visual distraction.
   }, []);
 
   const item = authHighlights[active];
@@ -405,7 +402,7 @@ function AuthPage({ mode, onNavigate }) {
         <AuthBrandPanel darkMode={darkMode} />
 
         <section className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden px-4 py-8 lg:w-[40%] lg:px-10">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(148, 124, 194,.18),transparent_28%),radial-gradient(circle_at_80%_88%,rgba(16,185,129,.14),transparent_30%)] dark:bg-[radial-gradient(circle_at_20%_10%,rgba(173, 150, 219,.16),transparent_28%),radial-gradient(circle_at_80%_88%,rgba(173, 150, 219,.12),transparent_30%)]" />
+          <div className="absolute inset-0 bg-[#191620] bg-[#191620]" />
 
           <button
             aria-label="Toggle color theme"
@@ -425,7 +422,7 @@ function AuthPage({ mode, onNavigate }) {
               </div>
             </div>
 
-            <div className="rounded-[1.75rem] border border-slate-200/80 bg-white/75 p-4 shadow-[0_24px_80px_-32px_rgba(15,23,42,.45)] backdrop-blur-2xl dark:border-white/10 dark:bg-white/[0.055] dark:shadow-[0_24px_90px_-30px_rgba(173, 150, 219,.22)] sm:p-6">
+            <div className="rounded-[1.75rem] border border-slate-200/80 bg-white/75 p-4 shadow-[0_24px_80px_-32px_rgba(15,23,42,.45)] backdrop-blur-2xl dark:border-white/10 dark:bg-white/[0.055] dark:shadow-sm sm:p-6">
               <div className="mb-6 grid grid-cols-2 rounded-2xl border border-slate-200 bg-slate-100 p-1 text-sm font-bold dark:border-white/10 dark:bg-black/25">
                 {[
                   ["sign-in", "Login"],
@@ -539,7 +536,7 @@ function AuthPage({ mode, onNavigate }) {
                       {errors.form && <p className="mt-4 rounded-xl border border-rose-400/20 bg-rose-500/10 p-3 text-sm text-rose-500 dark:text-rose-200">{errors.form}</p>}
 
                       <motion.button
-                        className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-cyan-300 via-sky-400 to-emerald-300 px-5 py-4 text-sm font-black text-slate-950 shadow-[0_18px_40px_-18px_rgba(173, 150, 219,.8)] disabled:cursor-not-allowed disabled:opacity-70"
+                        className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-cyan-300 px-5 py-4 text-sm font-black text-slate-950 shadow-sm disabled:cursor-not-allowed disabled:opacity-70"
                         disabled={disabled}
                         type="submit"
                         whileHover={{ scale: disabled ? 1 : 1.025 }}

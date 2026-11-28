@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Brain, Clock3, Flame, Loader2, Target, TriangleAlert } from "lucide-react";
 import MemoryDecayHeatmap from "./review/MemoryDecayHeatmap";
 import RevisionQueueList from "./review/RevisionQueueList";
@@ -37,7 +37,9 @@ export default function SpacedReview() {
   const [metrics, setMetrics] = useState(emptyMetrics);
   const { current, queue, reset, gradeCurrent } = useReviewQueue([]);
 
+  const requestVersion = useRef(0);
   const loadData = useCallback(async (signal) => {
+    const version = ++requestVersion.current;
     setError("");
     try {
       const [queueData, heatmapData, statsData] = await Promise.all([
@@ -45,14 +47,15 @@ export default function SpacedReview() {
         getReviewHeatmap(signal, 90),
         getReviewStats(signal),
       ]);
+      if (signal?.aborted || version !== requestVersion.current) return;
       reset(queueData.queue || []);
       setUpcoming(queueData.upcoming || []);
       setHeatmap(heatmapData.heatmap || []);
       setMetrics({ ...emptyMetrics, ...(statsData.metrics || {}) });
     } catch (nextError) {
-      if (nextError.name !== "AbortError") setError(nextError.message || "Unable to load spaced review data.");
+      if (version === requestVersion.current && nextError.name !== "AbortError") setError(nextError.message || "Unable to load spaced review data.");
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, [reset]);
 
@@ -84,7 +87,7 @@ export default function SpacedReview() {
             </div>
             <div>
               <h1 className="text-3xl font-semibold tracking-normal">Spaced Review</h1>
-              <p className="mt-1 text-sm text-zinc-400">FSRS scheduling for your solved DSA problems</p>
+              <p className="mt-1 text-sm text-zinc-400">Adaptive scheduling for your solved DSA problems</p>
             </div>
           </div>
 

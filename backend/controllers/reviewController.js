@@ -38,7 +38,7 @@ function dateKeyInTimezone(date = new Date(), timezone = "UTC") {
 async function userTimezone(userId) {
   if (!userId) return "UTC";
   const user = await User.findById(userId).select("timezone").lean();
-  return user?.timezone || "UTC";
+  try { dateKeyInTimezone(new Date(), user?.timezone || "UTC"); return user?.timezone || "UTC"; } catch { return "UTC"; }
 }
 
 function publicCard(card, now = new Date()) {
@@ -92,7 +92,7 @@ async function seedCardsFromSolvedProblems(req) {
   const problems = await Problem.find({ ...getUserFilter(req), status: { $in: ["Solved", "Review"] }, _id: { $nin: tracked } }).lean();
   if (!problems.length) return;
 
-  await ReviewCard.bulkWrite(
+  try { await ReviewCard.bulkWrite(
     problems.map((problem) => ({
       updateOne: {
         filter: { userId: problem.userId || null, problemId: problem._id },
@@ -108,8 +108,8 @@ async function seedCardsFromSolvedProblems(req) {
         },
         upsert: true,
       },
-    })),
-  );
+    })), { ordered: false },
+  ); } catch (error) { if (error.code !== 11000 && !error.writeErrors?.every(item => item.code === 11000)) throw error; }
 }
 
 export async function getReviewQueue(req, res) {
@@ -241,6 +241,7 @@ export async function gradeReviewCard(req, res) {
   } catch (error) { return sendReviewError(error, res); }
 }
 export async function reviseTrackedProblem(req, res) {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ message: "Problem not found." });
   const problem = await Problem.findOne({ _id: req.params.id, ...getUserFilter(req), status: { $in: ["Solved", "Review"] } });
   if (!problem) return res.status(404).json({ message: "Mark the problem solved first." });
   const card = await ensureReviewCardForProblem(problem, problem.nextRevisionDate || new Date());
