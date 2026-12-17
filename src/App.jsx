@@ -55,6 +55,7 @@ import {
   registerWithEmail,
 } from "./auth/authApi";
 
+const LandingPage = lazy(() => import("./components/LandingPage"));
 const ProblemBankPage = lazy(() => import("./components/ProblemBankPage"));
 const SpacedReview = lazy(() => import("./components/SpacedReview"));
 const Progress = lazy(() => import("./components/Progress"));
@@ -953,6 +954,7 @@ function DashboardPage({ onNavigate }) {
 
 export default function App() {
   useAnalyticsSync();
+  const { isAuthenticated } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [activePage, setActivePage] = useState(() => getPageFromPath(window.location.pathname));
   const metrics = useAnalyticsStore(selectMetrics);
@@ -977,6 +979,10 @@ export default function App() {
       window.history.pushState({}, "", route.path);
     }
   };
+
+  if (activePage === "dashboard" && !isAuthenticated) {
+    return <Suspense fallback={<PageLoader />}><LandingPage onNavigate={handlePageChange} /></Suspense>;
+  }
 
   const renderPage = () => {
     if (activePage === "sign-in") return <AuthPage mode="sign-in" onNavigate={handlePageChange} />;
