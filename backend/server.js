@@ -6,6 +6,7 @@ import session from "express-session";
 import mongoSanitize from "express-mongo-sanitize";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
+import mongoose from "mongoose";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import xssClean from "xss-clean";
@@ -26,8 +27,16 @@ const rootDir = path.resolve(__dirname, "..");
 dotenv.config({ path: path.join(rootDir, ".env") });
 dotenv.config({ path: path.join(rootDir, ".env.local"), override: true });
 
-const port = process.env.PORT || 5000;
-if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
+const port = Number(process.env.PORT) || 5000;
+const production = process.env.NODE_ENV === "production";
+if (production) {
+  const missing = ["MONGO_URI", "JWT_SECRET"].filter((key) => !process.env[key]);
+  if (missing.length) {
+    console.error("Missing required production configuration:", missing.join(", "));
+    process.exit(1);
+  }
+  app.set("trust proxy", 1);
+}
 configurePassport();
 
 function sanitizeRequest(req, res, next) {
@@ -51,7 +60,12 @@ function sanitizeRequest(req, res, next) {
 }
 
 app.use(helmet());
-app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.RATE_LIMIT_MAX) || 250 }));
+// Health probes and static assets should not consume a user's API quota.
+app.get("/api/health", (req, res) => {
+  const ok = mongoose.connection.readyState === 1;
+  res.status(ok ? 200 : 503).json({ ok });
+});
+app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.RATE_LIMIT_MAX) || 250 }));
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || (process.env.NODE_ENV === "production" ? false : true), credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
@@ -74,10 +88,6 @@ app.use(passport.session());
 app.use(sanitizeRequest);
 app.use(xssClean());
 
-app.get("/api/health", (req, res) => {
-  res.json({ ok: true });
-});
-
 app.use("/api/auth", authRouter);
 app.use("/api/ai", aiRoutes);
 app.use("/api/analytics", analyticsRoutes);
@@ -85,7 +95,9 @@ app.use("/api/problems", problemRoutes);
 app.use("/api/revision", revisionRoutes);
 app.use("/api/progress", progressRoutes);
 
-if (process.env.NODE_ENV === "production") {
+app.use("/api", notFound);
+
+if (production) {
   app.use(express.static(path.join(rootDir, "dist")));
   app.get("/{*splat}", (req, res) => res.sendFile(path.join(rootDir, "dist", "index.html")));
 }
@@ -95,7 +107,7 @@ app.use(errorHandler);
 
 connectDB()
   .then(() => {
-    app.listen(port, () => console.log(`API server listening on ${port}`));
+    app.listen(port, "0.0.0.0", () => console.log(`API server listening on ${port}`));
   })
   .catch((error) => {
     console.error("MongoDB connection failed:", error.message);
